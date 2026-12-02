@@ -158,17 +158,25 @@ public class HomeActivity extends AppCompatActivity {
 
         // OPCIONES DEL MENU LATERAL
         configurarBoton(navNuevaCotizacion, "Nueva cotización");
-        configurarBoton(navClientes, "Clientes");
         configurarBoton(navProductos, "Productos");
         configurarBoton(navHistorial, "Historial de cotizaciones");
         configurarBoton(navConfiguracion, "Configuración");
         configurarBoton(navAyuda, "Ayuda");
 
-        // ACCESOS RAPIDOS
+// ABRIR APARTADO DE CLIENTES DESDE EL MENU
+        navClientes.setOnClickListener(v -> {
+            abrirClientes();
+        });
+
+// ACCESOS RAPIDOS
         configurarBoton(cardNuevaCotizacion, "Nueva cotización");
-        configurarBoton(cardClientes, "Clientes");
         configurarBoton(cardProductos, "Productos");
         configurarBoton(cardHistorial, "Historial de cotizaciones");
+
+// ABRIR APARTADO DE CLIENTES DESDE LA TARJETA
+        cardClientes.setOnClickListener(v -> {
+            abrirClientes();
+        });
 
 
         /*
@@ -237,7 +245,14 @@ public class HomeActivity extends AppCompatActivity {
                     try {
 
                         URL url = new URL(
+                              /* mi casa:*/
                                 "http://192.168.1.75/cotizapro_api/logout.php"
+
+                           /*     mi celular
+                           "http://10.52.111.80/cotizapro_api/logout.php"*/
+                            /*    utcam
+                            "http://172.16.12.113/cotizapro_api/logout.php"*/
+
                         );
 
                         conexion = (HttpURLConnection)
@@ -321,6 +336,26 @@ public class HomeActivity extends AppCompatActivity {
             ).show();
 
         });
+
+    }
+
+    // ABRIR PANTALLA DE CLIENTES
+    private void abrirClientes() {
+
+        // CERRAR MENU LATERAL SI ESTA ABIERTO
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+
+            drawerLayout.closeDrawer(GravityCompat.START);
+
+        }
+
+        // ABRIR CLIENTES ACTIVITY
+        Intent intent = new Intent(
+                HomeActivity.this,
+                ClientesActivity.class
+        );
+
+        startActivity(intent);
 
     }
 

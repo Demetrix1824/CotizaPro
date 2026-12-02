@@ -39,11 +39,27 @@ public class MainActivity extends AppCompatActivity {
 
     // DIRECCION DE LA API PHP
     private static final String URL_LOGIN =
-            "http://192.168.1.75/cotizapro_api/login.php";
+    /* mi casa*/
+    "http://192.168.1.75/cotizapro_api/login.php";
+
+    /* mi celular poco:
+    "http://10.52.111.80/cotizapro_api/login.php"; */
+
+    /* utcam:
+    "http://172.16.12.113/cotizapro_api/login.php";*/
+
+
 
     // DIRECCION PARA VALIDAR LA SESION
     private static final String URL_VERIFY =
-            "http://192.168.1.75/cotizapro_api/verify_session.php";
+         /* mi casa*/
+    "http://192.168.1.75/cotizapro_api/login.php";
+
+    /* mi celular poco:
+    "http://10.52.111.80/cotizapro_api/login.php"; */
+
+    /* utcam:
+    "http://172.16.12.113/cotizapro_api/login.php";*/
 
 
     // PERMISO PARA ACCEDER A LA RED LOCAL
@@ -131,6 +147,11 @@ public class MainActivity extends AppCompatActivity {
         // EVENTO DEL BOTON INICIAR SESION
         btnIniciarSesion.setOnClickListener(v -> {
 
+
+
+
+
+
             String usuario = etUsuario.getText()
                     .toString().trim();
 
@@ -172,6 +193,12 @@ public class MainActivity extends AppCompatActivity {
             iniciarSesionAPI(usuario, contrasena);
 
         });
+
+
+
+
+
+
 
         // RECUPERACION DE CONTRASEÑA
         tvRecuperar.setOnClickListener(v -> {
