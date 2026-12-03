@@ -1,0 +1,978 @@
+package com.example.cotizapro;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.graphics.Color;
+import android.text.InputType;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class ProductosActivity extends AppCompatActivity {
+
+    // DIRECCIÓN DE LA API PHP
+    private static final String URL_PRODUCTOS =
+            "http://192.168.1.75/cotizapro_api/productos.php";
+
+    // ELEMENTOS DE LA INTERFAZ
+    private TextView btnVolverProductos;
+    private TextView tvCantidadProductos;
+    private TextView tvEstadoProductos;
+
+    private Button btnAgregarProducto;
+
+    private LinearLayout contenedorProductos;
+
+    // EJECUTOR PARA CONEXIONES
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        setContentView(R.layout.activity_productos);
+
+        // AJUSTAR CONTENIDO A LA BARRA DE ESTADO
+        View root = findViewById(R.id.rootProductos);
+
+        final int paddingTop = root.getPaddingTop();
+
+        ViewCompat.setOnApplyWindowInsetsListener(
+                root,
+                (view, windowInsets) -> {
+
+                    Insets barras = windowInsets.getInsets(
+                            WindowInsetsCompat.Type.systemBars()
+                                    | WindowInsetsCompat.Type.displayCutout()
+                    );
+
+                    root.setPadding(
+                            root.getPaddingLeft(),
+                            paddingTop + barras.top,
+                            root.getPaddingRight(),
+                            root.getPaddingBottom()
+                    );
+
+                    return windowInsets;
+                }
+        );
+
+        ViewCompat.requestApplyInsets(root);
+
+        // RELACIONAR ELEMENTOS XML
+        btnVolverProductos =
+                findViewById(R.id.btnVolverProductos);
+
+        tvCantidadProductos =
+                findViewById(R.id.tvCantidadProductos);
+
+        tvEstadoProductos =
+                findViewById(R.id.tvEstadoProductos);
+
+        btnAgregarProducto =
+                findViewById(R.id.btnAgregarProducto);
+
+        contenedorProductos =
+                findViewById(R.id.contenedorProductos);
+
+        // REGRESAR A HOME
+        btnVolverProductos.setOnClickListener(v -> finish());
+
+        // AGREGAR PRODUCTO
+        btnAgregarProducto.setOnClickListener(v -> {
+            mostrarDialogoProducto(null);
+        });
+
+        // CONSULTAR PRODUCTOS
+        cargarProductos();
+    }
+
+    // =========================================
+    // CONSULTAR PRODUCTOS
+    // =========================================
+
+    private void cargarProductos() {
+
+        tvEstadoProductos.setVisibility(View.VISIBLE);
+        tvEstadoProductos.setText("Cargando productos...");
+
+        contenedorProductos.removeAllViews();
+
+        executor.execute(() -> {
+
+            HttpURLConnection conexion = null;
+
+            try {
+
+                // RECUPERAR TOKEN
+                String token = SessionStore.obtenerToken(
+                        getApplicationContext()
+                );
+
+                if (token == null || token.isEmpty()) {
+                    throw new Exception(
+                            "No se encontró una sesión activa."
+                    );
+                }
+
+                // CONECTAR CON PHP
+                URL url = new URL(URL_PRODUCTOS);
+
+                conexion = (HttpURLConnection)
+                        url.openConnection();
+
+                conexion.setRequestMethod("GET");
+
+                conexion.setConnectTimeout(10000);
+                conexion.setReadTimeout(10000);
+
+                conexion.setRequestProperty(
+                        "Authorization",
+                        "Bearer " + token
+                );
+
+                conexion.setRequestProperty(
+                        "Accept",
+                        "application/json"
+                );
+
+                // OBTENER RESPUESTA
+                int codigo = conexion.getResponseCode();
+
+                String respuesta = leerRespuesta(
+                        conexion,
+                        codigo
+                );
+
+                JSONObject resultado =
+                        new JSONObject(respuesta);
+
+                // COMPROBAR SESIÓN
+                if (codigo == 401) {
+
+                    SessionStore.limpiarSesion(
+                            getApplicationContext()
+                    );
+
+                    runOnUiThread(this::irAlLogin);
+
+                    return;
+                }
+
+                if (codigo != 200 ||
+                        !resultado.optBoolean("ok", false)) {
+
+                    throw new Exception(
+                            resultado.optString(
+                                    "mensaje",
+                                    "No se pudieron consultar los productos."
+                            )
+                    );
+                }
+
+                // RECUPERAR LISTA JSON
+                JSONArray arreglo =
+                        resultado.getJSONArray("productos");
+
+                ArrayList<Producto> lista = new ArrayList<>();
+
+                for (int i = 0; i < arreglo.length(); i++) {
+
+                    JSONObject objeto =
+                            arreglo.getJSONObject(i);
+
+                    Producto producto = new Producto(
+                            objeto.optInt("id"),
+                            objeto.optString("nombre", ""),
+                            objeto.optString("descripcion", ""),
+                            objeto.optString("precio", ""),
+                            objeto.optString("medidas", ""),
+                            objeto.optString("porcentaje", ""),
+                            objeto.optString("precio_venta", "")
+                    );
+
+                    lista.add(producto);
+                }
+
+                // ACTUALIZAR INTERFAZ
+                runOnUiThread(() -> mostrarProductos(lista));
+
+            } catch (Exception e) {
+
+                android.util.Log.e(
+                        "CotizaProProductos",
+                        "Error al consultar productos",
+                        e
+                );
+
+                runOnUiThread(() -> {
+
+                    tvEstadoProductos.setVisibility(View.VISIBLE);
+
+                    tvEstadoProductos.setText(
+                            "No fue posible cargar los productos. " +
+                                    "Verifica tu conexión con el servidor."
+                    );
+
+                    tvCantidadProductos.setText(
+                            "No se pudo consultar la información."
+                    );
+
+                });
+
+            } finally {
+
+                if (conexion != null) {
+                    conexion.disconnect();
+                }
+
+            }
+
+        });
+
+    }
+
+    // =========================================
+    // MOSTRAR PRODUCTOS
+    // =========================================
+
+    private void mostrarProductos(ArrayList<Producto> lista) {
+
+        contenedorProductos.removeAllViews();
+
+        tvCantidadProductos.setText(
+                "Productos registrados: " + lista.size()
+        );
+
+        if (lista.isEmpty()) {
+
+            tvEstadoProductos.setVisibility(View.VISIBLE);
+
+            tvEstadoProductos.setText(
+                    "Todavía no hay productos registrados.\n" +
+                            "Presiona Agregar producto para comenzar."
+            );
+
+            return;
+        }
+
+        tvEstadoProductos.setVisibility(View.GONE);
+
+        for (Producto producto : lista) {
+
+            // CREAR TARJETA
+            LinearLayout tarjeta = new LinearLayout(this);
+
+            tarjeta.setOrientation(LinearLayout.VERTICAL);
+
+            tarjeta.setPadding(
+                    dp(17),
+                    dp(15),
+                    dp(17),
+                    dp(15)
+            );
+
+            tarjeta.setBackgroundResource(R.drawable.bg_card);
+
+            LinearLayout.LayoutParams parametros =
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                    );
+
+            parametros.setMargins(
+                    0,
+                    0,
+                    0,
+                    dp(13)
+            );
+
+            tarjeta.setLayoutParams(parametros);
+
+            // NOMBRE
+            TextView nombre = crearTexto(
+                    producto.getNombre(),
+                    17,
+
+                    getResources().getColor(
+                            R.color.text_primary,
+                            getTheme()
+                    ),
+
+                    true
+            );
+
+            tarjeta.addView(nombre);
+
+            // DESCRIPCIÓN
+            String descripcion = producto.getDescripcion();
+
+            if (descripcion == null || descripcion.trim().isEmpty()) {
+                descripcion = "Sin descripción";
+            }
+
+            tarjeta.addView(crearTexto(
+                    descripcion,
+                    13,
+                    Color.parseColor("#718096"),
+                    false
+            ));
+
+            // PRECIO BASE
+            tarjeta.addView(crearTexto(
+                    "Precio: $" + producto.getPrecio(),
+                    14,
+                    getResources().getColor(
+                            R.color.text_primary,
+                            getTheme()
+                    ),
+                    false
+            ));
+
+            // MEDIDAS
+            String medidas = producto.getMedidas();
+
+            if (medidas == null || medidas.trim().isEmpty()) {
+                medidas = "Sin medidas registradas";
+            }
+
+            tarjeta.addView(crearTexto(
+                    "Medidas: " + medidas,
+                    13,
+                    Color.parseColor("#718096"),
+                    false
+            ));
+
+            // PORCENTAJE
+            tarjeta.addView(crearTexto(
+                    "Porcentaje: " + producto.getPorcentaje() + "%",
+                    13,
+                    Color.parseColor("#718096"),
+                    false
+            ));
+
+
+
+            // PRECIO DE VENTA
+            tarjeta.addView(crearTexto(
+                    "Precio de venta: $" + producto.getPrecioVenta(),
+                    15,
+                    Color.parseColor("#1769AA"),
+                    true
+            ));
+
+
+
+
+
+            // INDICACIÓN PARA MODIFICAR
+            TextView indicacion = crearTexto(
+                    "Toca este producto para modificarlo",
+                    11,
+                    Color.parseColor("#718096"),
+                    false
+            );
+
+            LinearLayout.LayoutParams margenIndicacion =
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                    );
+
+            margenIndicacion.topMargin = dp(10);
+
+            tarjeta.addView(indicacion, margenIndicacion);
+
+            // ABRIR FORMULARIO DE EDICIÓN
+            tarjeta.setOnClickListener(v -> {
+                mostrarDialogoProducto(producto);
+            });
+
+            contenedorProductos.addView(tarjeta);
+        }
+
+    }
+
+    // CREAR TEXTOS DE LAS TARJETAS
+    private TextView crearTexto(
+            String contenido,
+            int tamanio,
+            int color,
+            boolean negrita
+    ) {
+
+        TextView texto = new TextView(this);
+
+        texto.setText(contenido);
+        texto.setTextSize(tamanio);
+        texto.setTextColor(color);
+
+        if (negrita) {
+            texto.setTypeface(
+                    null,
+                    android.graphics.Typeface.BOLD
+            );
+        }
+
+        LinearLayout.LayoutParams parametros =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+
+        parametros.topMargin = dp(5);
+
+        texto.setLayoutParams(parametros);
+
+        return texto;
+    }
+
+    // =========================================
+    // FORMULARIO PARA AGREGAR O EDITAR
+    // =========================================
+
+    private void mostrarDialogoProducto(Producto producto) {
+
+        boolean esEdicion = producto != null;
+
+        LinearLayout formulario = new LinearLayout(this);
+
+        formulario.setOrientation(LinearLayout.VERTICAL);
+
+        formulario.setPadding(
+                dp(22),
+                dp(8),
+                dp(22),
+                dp(5)
+        );
+
+        // NOMBRE
+        EditText etNombre = crearCampo(
+                "Nombre del producto",
+                InputType.TYPE_CLASS_TEXT |
+                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+                esEdicion ? producto.getNombre() : ""
+        );
+
+        formulario.addView(etNombre);
+
+        // DESCRIPCIÓN
+        EditText etDescripcion = crearCampo(
+                "Descripción",
+                InputType.TYPE_CLASS_TEXT |
+                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+                esEdicion ? producto.getDescripcion() : ""
+        );
+
+        formulario.addView(etDescripcion);
+
+        // PRECIO BASE
+        EditText etPrecio = crearCampo(
+                "Precio base",
+                InputType.TYPE_CLASS_NUMBER |
+                        InputType.TYPE_NUMBER_FLAG_DECIMAL,
+                esEdicion ? producto.getPrecio() : ""
+        );
+
+        formulario.addView(etPrecio);
+
+        // MEDIDAS
+        EditText etMedidas = crearCampo(
+                "Medidas",
+                InputType.TYPE_CLASS_TEXT,
+                esEdicion ? producto.getMedidas() : ""
+        );
+
+        formulario.addView(etMedidas);
+
+        // PORCENTAJE
+        EditText etPorcentaje = crearCampo(
+                "Porcentaje",
+                InputType.TYPE_CLASS_NUMBER |
+                        InputType.TYPE_NUMBER_FLAG_DECIMAL,
+                esEdicion ? producto.getPorcentaje() : "0"
+        );
+
+        formulario.addView(etPorcentaje);
+
+
+        /*
+        // PRECIO DE VENTA
+        EditText etPrecioVenta = crearCampo(
+                "Precio de venta",
+                InputType.TYPE_CLASS_NUMBER |
+                        InputType.TYPE_NUMBER_FLAG_DECIMAL,
+                esEdicion ? producto.getPrecioVenta() : ""
+        );
+
+        formulario.addView(etPrecioVenta);  */
+
+
+
+        // CREAR DIALOGO
+        AlertDialog dialogo = new AlertDialog.Builder(this)
+                .setTitle(
+                        esEdicion
+                                ? "Modificar producto"
+                                : "Nuevo producto"
+                )
+                .setView(formulario)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton(
+                        esEdicion ? "Guardar cambios" : "Guardar",
+                        null
+                )
+                .create();
+
+        dialogo.setOnShowListener(d -> {
+
+            Button botonGuardar = dialogo.getButton(
+                    AlertDialog.BUTTON_POSITIVE
+            );
+
+            botonGuardar.setOnClickListener(v -> {
+
+                String nombre = etNombre.getText()
+                        .toString().trim();
+
+                String descripcion = etDescripcion.getText()
+                        .toString().trim();
+
+                String medidas = etMedidas.getText()
+                        .toString().trim();
+
+                // VALIDAR NOMBRE
+                if (nombre.isEmpty()) {
+
+                    etNombre.setError(
+                            "Ingresa el nombre del producto."
+                    );
+
+                    etNombre.requestFocus();
+
+                    return;
+                }
+
+                // VALIDAR PRECIO BASE
+                String precio = normalizarNumero(
+                        etPrecio,
+                        "Ingresa un precio válido."
+                );
+
+                if (precio == null) {
+                    return;
+                }
+
+                // VALIDAR PORCENTAJE
+                String porcentaje = normalizarNumero(
+                        etPorcentaje,
+                        "Ingresa un porcentaje válido."
+                );
+
+                if (porcentaje == null) {
+                    return;
+                }
+
+
+
+                /*
+                // VALIDAR PRECIO DE VENTA
+                String precioVenta = normalizarNumero(
+                        etPrecioVenta,
+                        "Ingresa un precio de venta válido."
+                );
+
+                if (precioVenta == null) {
+                    return;
+                }*/
+
+
+
+
+                // CERRAR FORMULARIO
+                dialogo.dismiss();
+
+                // GUARDAR O ACTUALIZAR
+                Integer idProducto = esEdicion
+                        ? producto.getId()
+                        : null;
+
+                guardarProducto(
+                        idProducto,
+                        nombre,
+                        descripcion,
+                        precio,
+                        medidas,
+                        porcentaje
+                );
+
+            });
+
+        });
+
+        dialogo.show();
+
+    }
+
+    // CREAR CAMPOS DEL FORMULARIO
+    private EditText crearCampo(
+            String hint,
+            int tipo,
+            String valor
+    ) {
+
+        EditText campo = new EditText(this);
+
+        campo.setLayoutParams(
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+        );
+
+        campo.setHint(hint);
+        campo.setInputType(tipo);
+        campo.setSingleLine(true);
+        campo.setTextSize(15);
+        campo.setText(valor);
+
+        return campo;
+    }
+
+    // VALIDAR Y NORMALIZAR VALORES NUMÉRICOS
+    private String normalizarNumero(
+            EditText campo,
+            String mensaje
+    ) {
+
+        String valor = campo.getText()
+                .toString()
+                .trim()
+                .replace(',', '.');
+
+        if (valor.isEmpty()) {
+
+            campo.setError(mensaje);
+            campo.requestFocus();
+
+            return null;
+        }
+
+        try {
+
+            BigDecimal numero = new BigDecimal(valor);
+
+            if (numero.signum() < 0) {
+                throw new NumberFormatException();
+            }
+
+            return numero.toPlainString();
+
+        } catch (NumberFormatException e) {
+
+            campo.setError(mensaje);
+            campo.requestFocus();
+
+            return null;
+        }
+    }
+
+    // =========================================
+    // REGISTRAR O ACTUALIZAR PRODUCTO
+    // =========================================
+
+    private void guardarProducto(
+            Integer id,
+            String nombre,
+            String descripcion,
+            String precio,
+            String medidas,
+            String porcentaje
+    ) {
+
+        btnAgregarProducto.setEnabled(false);
+
+        tvEstadoProductos.setVisibility(View.VISIBLE);
+
+        tvEstadoProductos.setText(
+                id == null
+                        ? "Registrando producto..."
+                        : "Actualizando producto..."
+        );
+
+        executor.execute(() -> {
+
+            HttpURLConnection conexion = null;
+
+            try {
+
+                // RECUPERAR TOKEN
+                String token = SessionStore.obtenerToken(
+                        getApplicationContext()
+                );
+
+                if (token == null || token.isEmpty()) {
+                    throw new Exception(
+                            "No existe una sesión activa."
+                    );
+                }
+
+                // PREPARAR JSON
+                JSONObject datos = new JSONObject();
+
+                if (id != null) {
+                    datos.put("id", id);
+                }
+
+                datos.put("nombre", nombre);
+                datos.put("descripcion", descripcion);
+                datos.put("precio", precio);
+                datos.put("medidas", medidas);
+                datos.put("porcentaje", porcentaje);
+
+                // CONECTAR CON PHP
+                URL url = new URL(URL_PRODUCTOS);
+
+                conexion = (HttpURLConnection)
+                        url.openConnection();
+
+                conexion.setRequestMethod(
+                        id == null ? "POST" : "PUT"
+                );
+
+                conexion.setConnectTimeout(10000);
+                conexion.setReadTimeout(10000);
+                conexion.setDoOutput(true);
+
+                conexion.setRequestProperty(
+                        "Authorization",
+                        "Bearer " + token
+                );
+
+                conexion.setRequestProperty(
+                        "Content-Type",
+                        "application/json; charset=UTF-8"
+                );
+
+                conexion.setRequestProperty(
+                        "Accept",
+                        "application/json"
+                );
+
+                // ENVIAR JSON
+                try (OutputStream salida =
+                             conexion.getOutputStream()) {
+
+                    salida.write(
+                            datos.toString().getBytes(
+                                    StandardCharsets.UTF_8
+                            )
+                    );
+
+                }
+
+                // RESPUESTA PHP
+                int codigo = conexion.getResponseCode();
+
+                String respuesta = leerRespuesta(
+                        conexion,
+                        codigo
+                );
+
+                JSONObject resultado =
+                        new JSONObject(respuesta);
+
+                // SESIÓN EXPIRADA
+                if (codigo == 401) {
+
+                    SessionStore.limpiarSesion(
+                            getApplicationContext()
+                    );
+
+                    runOnUiThread(this::irAlLogin);
+
+                    return;
+                }
+
+                boolean correcto = id == null
+                        ? codigo == 201
+                        : codigo == 200;
+
+                if (!correcto ||
+                        !resultado.optBoolean("ok", false)) {
+
+                    throw new Exception(
+                            resultado.optString(
+                                    "mensaje",
+                                    "No se pudo guardar el producto."
+                            )
+                    );
+                }
+
+                // ACTUALIZAR INTERFAZ
+                runOnUiThread(() -> {
+
+                    btnAgregarProducto.setEnabled(true);
+
+                    Toast.makeText(
+                            ProductosActivity.this,
+                            resultadoMensaje(id),
+                            Toast.LENGTH_SHORT
+                    ).show();
+
+                    cargarProductos();
+
+                });
+
+            } catch (Exception e) {
+
+                android.util.Log.e(
+                        "CotizaProProductos",
+                        "Error al guardar producto",
+                        e
+                );
+
+                runOnUiThread(() -> {
+
+                    btnAgregarProducto.setEnabled(true);
+
+                    tvEstadoProductos.setVisibility(View.GONE);
+
+                    Toast.makeText(
+                            ProductosActivity.this,
+                            "Error: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+
+                });
+
+            } finally {
+
+                if (conexion != null) {
+                    conexion.disconnect();
+                }
+
+            }
+
+        });
+
+    }
+
+    private String resultadoMensaje(Integer id) {
+
+        return id == null
+                ? "Producto registrado correctamente."
+                : "Producto actualizado correctamente.";
+    }
+
+    // =========================================
+    // LEER RESPUESTA HTTP
+    // =========================================
+
+    private String leerRespuesta(
+            HttpURLConnection conexion,
+            int codigo
+    ) throws Exception {
+
+        InputStream stream;
+
+        if (codigo >= 200 && codigo < 400) {
+            stream = conexion.getInputStream();
+        } else {
+            stream = conexion.getErrorStream();
+        }
+
+        if (stream == null) {
+            throw new Exception(
+                    "El servidor no devolvió una respuesta."
+            );
+        }
+
+        StringBuilder respuesta = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(
+                        stream,
+                        StandardCharsets.UTF_8
+                )
+        )) {
+
+            String linea;
+
+            while ((linea = reader.readLine()) != null) {
+                respuesta.append(linea);
+            }
+        }
+
+        return respuesta.toString();
+    }
+
+    // =========================================
+    // REGRESAR AL LOGIN SI EXPIRA LA SESIÓN
+    // =========================================
+
+    private void irAlLogin() {
+
+        Toast.makeText(
+                this,
+                "Tu sesión ha expirado. Inicia sesión nuevamente.",
+                Toast.LENGTH_LONG
+        ).show();
+
+        Intent intent = new Intent(
+                ProductosActivity.this,
+                MainActivity.class
+        );
+
+        intent.setFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK
+        );
+
+        startActivity(intent);
+
+        finish();
+    }
+
+    // CONVERTIR DP
+    private int dp(int valor) {
+
+        return (int) (
+                valor * getResources()
+                        .getDisplayMetrics().density
+        );
+    }
+
+    @Override
+    protected void onDestroy() {
+
+        super.onDestroy();
+
+        executor.shutdownNow();
+    }
+}

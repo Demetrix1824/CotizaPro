@@ -158,7 +158,10 @@ public class HomeActivity extends AppCompatActivity {
 
         // OPCIONES DEL MENU LATERAL
         configurarBoton(navNuevaCotizacion, "Nueva cotización");
-        configurarBoton(navProductos, "Productos");
+
+        navProductos.setOnClickListener(v -> {
+            abrirProductos();
+        });
         configurarBoton(navHistorial, "Historial de cotizaciones");
         configurarBoton(navConfiguracion, "Configuración");
         configurarBoton(navAyuda, "Ayuda");
@@ -170,7 +173,10 @@ public class HomeActivity extends AppCompatActivity {
 
 // ACCESOS RAPIDOS
         configurarBoton(cardNuevaCotizacion, "Nueva cotización");
-        configurarBoton(cardProductos, "Productos");
+
+        cardProductos.setOnClickListener(v -> {
+            abrirProductos();
+        });
         configurarBoton(cardHistorial, "Historial de cotizaciones");
 
 // ABRIR APARTADO DE CLIENTES DESDE LA TARJETA
@@ -353,6 +359,26 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(
                 HomeActivity.this,
                 ClientesActivity.class
+        );
+
+        startActivity(intent);
+
+    }
+
+    // ABRIR PANTALLA DE PRODUCTOS
+    private void abrirProductos() {
+
+        // CERRAR MENU LATERAL SI ESTA ABIERTO
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+
+            drawerLayout.closeDrawer(GravityCompat.START);
+
+        }
+
+        // ABRIR PRODUCTOS ACTIVITY
+        Intent intent = new Intent(
+                HomeActivity.this,
+                ProductosActivity.class
         );
 
         startActivity(intent);
