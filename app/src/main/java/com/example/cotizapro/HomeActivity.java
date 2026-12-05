@@ -18,6 +18,9 @@ import androidx.core.view.WindowInsetsCompat;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
+
+
+
 public class HomeActivity extends AppCompatActivity {
 
     DrawerLayout drawerLayout;
@@ -157,12 +160,17 @@ public class HomeActivity extends AppCompatActivity {
         });
 
         // OPCIONES DEL MENU LATERAL
-        configurarBoton(navNuevaCotizacion, "Nueva cotización");
+        navNuevaCotizacion.setOnClickListener(v -> {
+            abrirNuevaCotizacion();
+        });
 
         navProductos.setOnClickListener(v -> {
             abrirProductos();
         });
-        configurarBoton(navHistorial, "Historial de cotizaciones");
+        navHistorial.setOnClickListener(v ->
+                abrirHistorial()
+        );
+
         configurarBoton(navConfiguracion, "Configuración");
         configurarBoton(navAyuda, "Ayuda");
 
@@ -172,12 +180,15 @@ public class HomeActivity extends AppCompatActivity {
         });
 
 // ACCESOS RAPIDOS
-        configurarBoton(cardNuevaCotizacion, "Nueva cotización");
-
+        cardNuevaCotizacion.setOnClickListener(v -> {
+            abrirNuevaCotizacion();
+        });
         cardProductos.setOnClickListener(v -> {
             abrirProductos();
         });
-        configurarBoton(cardHistorial, "Historial de cotizaciones");
+        cardHistorial.setOnClickListener(v ->
+                abrirHistorial()
+        );
 
 // ABRIR APARTADO DE CLIENTES DESDE LA TARJETA
         cardClientes.setOnClickListener(v -> {
@@ -252,7 +263,7 @@ public class HomeActivity extends AppCompatActivity {
 
                         URL url = new URL(
                               /* mi casa:*/
-                                "http://192.168.1.75/cotizapro_api/logout.php"
+                                "http://192.168.1.107/cotizapro_api/logout.php"
 
                            /*     mi celular
                            "http://10.52.111.80/cotizapro_api/logout.php"*/
@@ -383,6 +394,48 @@ public class HomeActivity extends AppCompatActivity {
 
         startActivity(intent);
 
+    }
+
+
+
+
+    private void abrirHistorial() {
+
+        // CERRAR MENÚ LATERAL SI ESTÁ ABIERTO
+
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START);
+        }
+
+        // ABRIR HISTORIAL
+
+        Intent intent = new Intent(
+                HomeActivity.this,
+                HistorialActivity.class
+        );
+
+        startActivity(intent);
+    }
+
+
+    // =====================================
+    // ABRIR NUEVA COTIZACIÓN
+    // =====================================
+
+    private void abrirNuevaCotizacion() {
+
+        // CERRAR MENU LATERAL SI ESTÁ ABIERTO
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START);
+        }
+
+        // ABRIR ACTIVIDAD
+        Intent intent = new Intent(
+                HomeActivity.this,
+                NuevaCotizacionActivity.class
+        );
+
+        startActivity(intent);
     }
 
 }

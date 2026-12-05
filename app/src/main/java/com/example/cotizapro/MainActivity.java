@@ -40,7 +40,7 @@ public class MainActivity extends AppCompatActivity {
     // DIRECCION DE LA API PHP
     private static final String URL_LOGIN =
     /* mi casa*/
-    "http://192.168.1.75/cotizapro_api/login.php";
+    "http://192.168.1.107/cotizapro_api/login.php";
 
     /* mi celular poco:
     "http://10.52.111.80/cotizapro_api/login.php"; */
@@ -53,7 +53,7 @@ public class MainActivity extends AppCompatActivity {
     // DIRECCION PARA VALIDAR LA SESION
     private static final String URL_VERIFY =
          /* mi casa*/
-    "http://192.168.1.75/cotizapro_api/login.php";
+    "http://192.168.1.107/cotizapro_api/login.php";
 
     /* mi celular poco:
     "http://10.52.111.80/cotizapro_api/login.php"; */
@@ -657,7 +657,7 @@ public class MainActivity extends AppCompatActivity {
             try {
 
                 URL url = new URL(
-                        "http://192.168.1.75/cotizapro_api/health.php"
+                        "http://192.168.1.107/cotizapro_api/health.php"
                 );
 
                 Log.d("CotizaProHealth", "Conectando a: " + url);

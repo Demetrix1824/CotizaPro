@@ -342,33 +342,38 @@
             android:gravity="center_vertical"
             android:paddingStart="22dp"
             android:text="GENERAL"
-            android:textColor="#9AA8B7"
+            android:textColor="#4873A4"
             android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/navInicio"
             style="@style/MenuItem"
+            android:textColor="#A7BACE"
             android:text="⌂    Inicio" />
 
         <TextView
             android:id="@+id/navNuevaCotizacion"
             style="@style/MenuItem"
+            android:textColor="#A7BACE"
             android:text="＋    Nueva cotización" />
 
         <TextView
             android:id="@+id/navClientes"
             style="@style/MenuItem"
+            android:textColor="#A7BACE"
             android:text="♙    Clientes" />
 
         <TextView
             android:id="@+id/navProductos"
             style="@style/MenuItem"
+            android:textColor="#A7BACE"
             android:text="▣    Productos" />
 
         <TextView
             android:id="@+id/navHistorial"
             style="@style/MenuItem"
+            android:textColor="#A7BACE"
             android:text="◷    Historial de cotizaciones" />
 
         <TextView
@@ -378,18 +383,20 @@
             android:paddingStart="22dp"
             android:text="OTROS"
             android:clickable="false"
-            android:textColor="#9AA8B7"
+            android:textColor="#4873A4"
             android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/navConfiguracion"
             style="@style/MenuItem"
+            android:textColor="#A7BACE"
             android:text="⚙    Configuración" />
 
         <TextView
             android:id="@+id/navAyuda"
             style="@style/MenuItem"
+            android:textColor="#A7BACE"
             android:text="Ayuda" />
 
         <!-- ESPACIO FLEXIBLE -->

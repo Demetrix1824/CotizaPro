@@ -35,7 +35,7 @@ public class ClientesActivity extends AppCompatActivity {
 
     // DIRECCIÓN DE LA API PHP
     private static final String URL_CLIENTES =
-            "http://192.168.1.75/cotizapro_api/clientes.php";
+            "http://192.168.1.107/cotizapro_api/clientes.php";
 
     // ELEMENTOS DE LA INTERFAZ
     private TextView btnVolver;

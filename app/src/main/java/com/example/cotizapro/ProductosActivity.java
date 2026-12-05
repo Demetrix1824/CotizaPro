@@ -32,11 +32,40 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
+
 public class ProductosActivity extends AppCompatActivity {
 
     // DIRECCIÓN DE LA API PHP
     private static final String URL_PRODUCTOS =
-            "http://192.168.1.75/cotizapro_api/productos.php";
+            "http://192.168.1.107/cotizapro_api/productos.php";
+
+
+
+    // UNIDADES DE MEDIDA DISPONIBLES
+    private static final String[] UNIDADES_ETIQUETAS = {
+            "Pieza (pza)",
+            "Centímetro (cm)",
+            "Metro (m)",
+            "Metro cuadrado (m²)",
+            "Metro lineal (ml)",
+            "Metro cúbico (m³)",
+            "Kilogramo (kg)",
+            "Litro (L)"
+    };
+
+    private static final String[] UNIDADES_VALORES = {
+            "pza",
+            "cm",
+            "m",
+            "m²",
+            "ml",
+            "m³",
+            "kg",
+            "L"
+    };
 
     // ELEMENTOS DE LA INTERFAZ
     private TextView btnVolverProductos;
@@ -213,7 +242,8 @@ public class ProductosActivity extends AppCompatActivity {
                             objeto.optString("precio", ""),
                             objeto.optString("medidas", ""),
                             objeto.optString("porcentaje", ""),
-                            objeto.optString("precio_venta", "")
+                            objeto.optString("precio_venta", ""),
+                            objeto.optString("unidad_medida", "pza")
                     );
 
                     lista.add(producto);
@@ -368,6 +398,15 @@ public class ProductosActivity extends AppCompatActivity {
                     false
             ));
 
+
+            // UNIDAD DE MEDIDA
+            tarjeta.addView(crearTexto(
+                    "Unidad de venta: " + producto.getUnidadMedida(),
+                    13,
+                    Color.parseColor("#718096"),
+                    false
+            ));
+
             // PORCENTAJE
             tarjeta.addView(crearTexto(
                     "Porcentaje: " + producto.getPorcentaje() + "%",
@@ -510,12 +549,66 @@ public class ProductosActivity extends AppCompatActivity {
 
         formulario.addView(etMedidas);
 
+
+        // =====================================
+// UNIDAD DE MEDIDA
+// =====================================
+
+        TextView tvUnidadMedida = crearTexto(
+                "Unidad de venta",
+                14,
+                getResources().getColor(
+                        R.color.text_primary,
+                        getTheme()
+                ),
+                true
+        );
+
+        formulario.addView(tvUnidadMedida);
+
+// CREAR SELECTOR
+        Spinner spUnidadMedida = new Spinner(this);
+
+        ArrayAdapter<String> adaptadorUnidades =
+                new ArrayAdapter<>(
+                        this,
+                        android.R.layout.simple_spinner_item,
+                        UNIDADES_ETIQUETAS
+                );
+
+        adaptadorUnidades.setDropDownViewResource(
+                android.R.layout.simple_spinner_dropdown_item
+        );
+
+        spUnidadMedida.setAdapter(adaptadorUnidades);
+
+// SELECCIONAR UNIDAD ACTUAL AL EDITAR
+        String unidadActual = esEdicion
+                ? producto.getUnidadMedida()
+                : "pza";
+
+        spUnidadMedida.setSelection(
+                obtenerPosicionUnidad(unidadActual)
+        );
+
+        LinearLayout.LayoutParams parametrosSpinner =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+
+        parametrosSpinner.topMargin = dp(5);
+
+        spUnidadMedida.setLayoutParams(parametrosSpinner);
+
+        formulario.addView(spUnidadMedida);
+
         // PORCENTAJE
         EditText etPorcentaje = crearCampo(
                 "Porcentaje",
                 InputType.TYPE_CLASS_NUMBER |
                         InputType.TYPE_NUMBER_FLAG_DECIMAL,
-                esEdicion ? producto.getPorcentaje() : "0"
+                esEdicion ? producto.getPorcentaje() : "20"
         );
 
         formulario.addView(etPorcentaje);
@@ -598,6 +691,11 @@ public class ProductosActivity extends AppCompatActivity {
                     return;
                 }
 
+                // OBTENER UNIDAD DE MEDIDA
+                int posicionUnidad = spUnidadMedida.getSelectedItemPosition();
+
+                String unidadMedida = UNIDADES_VALORES[posicionUnidad];
+
 
 
                 /*
@@ -628,7 +726,8 @@ public class ProductosActivity extends AppCompatActivity {
                         descripcion,
                         precio,
                         medidas,
-                        porcentaje
+                        porcentaje,
+                        unidadMedida
                 );
 
             });
@@ -637,6 +736,27 @@ public class ProductosActivity extends AppCompatActivity {
 
         dialogo.show();
 
+    }
+
+
+    // =========================================
+// OBTENER POSICIÓN DE LA UNIDAD
+// =========================================
+
+    private int obtenerPosicionUnidad(String unidadMedida) {
+
+        if (unidadMedida == null) {
+            return 0;
+        }
+
+        for (int i = 0; i < UNIDADES_VALORES.length; i++) {
+
+            if (UNIDADES_VALORES[i].equals(unidadMedida)) {
+                return i;
+            }
+        }
+
+        return 0;
     }
 
     // CREAR CAMPOS DEL FORMULARIO
@@ -712,7 +832,8 @@ public class ProductosActivity extends AppCompatActivity {
             String descripcion,
             String precio,
             String medidas,
-            String porcentaje
+            String porcentaje,
+            String unidadMedida
     ) {
 
         btnAgregarProducto.setEnabled(false);
@@ -753,7 +874,9 @@ public class ProductosActivity extends AppCompatActivity {
                 datos.put("descripcion", descripcion);
                 datos.put("precio", precio);
                 datos.put("medidas", medidas);
+                datos.put("unidad_medida", unidadMedida);
                 datos.put("porcentaje", porcentaje);
+
 
                 // CONECTAR CON PHP
                 URL url = new URL(URL_PRODUCTOS);

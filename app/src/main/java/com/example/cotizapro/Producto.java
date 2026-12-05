@@ -9,7 +9,30 @@ public class Producto {
     private String medidas;
     private String porcentaje;
     private String precioVenta;
+    private String unidadMedida;
 
+    // CONSTRUCTOR COMPLETO
+    public Producto(
+            int id,
+            String nombre,
+            String descripcion,
+            String precio,
+            String medidas,
+            String porcentaje,
+            String precioVenta,
+            String unidadMedida
+    ) {
+        this.id = id;
+        this.nombre = nombre;
+        this.descripcion = descripcion;
+        this.precio = precio;
+        this.medidas = medidas;
+        this.porcentaje = porcentaje;
+        this.precioVenta = precioVenta;
+        this.unidadMedida = unidadMedida;
+    }
+
+    // CONSTRUCTOR COMPATIBLE CON EL FORMATO ANTERIOR
     public Producto(
             int id,
             String nombre,
@@ -19,13 +42,16 @@ public class Producto {
             String porcentaje,
             String precioVenta
     ) {
-        this.id = id;
-        this.nombre = nombre;
-        this.descripcion = descripcion;
-        this.precio = precio;
-        this.medidas = medidas;
-        this.porcentaje = porcentaje;
-        this.precioVenta = precioVenta;
+        this(
+                id,
+                nombre,
+                descripcion,
+                precio,
+                medidas,
+                porcentaje,
+                precioVenta,
+                "pza"
+        );
     }
 
     public int getId() {
@@ -54,5 +80,9 @@ public class Producto {
 
     public String getPrecioVenta() {
         return precioVenta;
+    }
+
+    public String getUnidadMedida() {
+        return unidadMedida;
     }
 }
