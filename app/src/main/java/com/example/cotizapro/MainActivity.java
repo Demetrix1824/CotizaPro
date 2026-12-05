@@ -53,7 +53,7 @@ public class MainActivity extends AppCompatActivity {
     // DIRECCION PARA VALIDAR LA SESION
     private static final String URL_VERIFY =
          /* mi casa*/
-    "http://192.168.1.107/cotizapro_api/login.php";
+    "http://192.168.1.107/cotizapro_api/verify_session.php";
 
     /* mi celular poco:
     "http://10.52.111.80/cotizapro_api/login.php"; */
