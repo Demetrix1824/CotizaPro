@@ -32,9 +32,21 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
+
+
+
+import android.graphics.Bitmap;
+import android.view.Gravity;
+import android.widget.ImageView;
+
+import androidx.activity.result.ActivityResultLauncher;
+
+import com.google.zxing.BarcodeFormat;
+import com.journeyapps.barcodescanner.BarcodeEncoder;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
 
 public class ProductosActivity extends AppCompatActivity {
 
@@ -76,9 +88,39 @@ public class ProductosActivity extends AppCompatActivity {
 
     private LinearLayout contenedorProductos;
 
+
+    // BOTÓN PARA BUSCAR PRODUCTOS CON QR
+
+    private Button btnBuscarProductoQR;
+
+// LISTA DE PRODUCTOS CARGADOS DESDE EL SERVIDOR
+
+    private final ArrayList<Producto> productosActuales =
+            new ArrayList<>();
+
     // EJECUTOR PARA CONEXIONES
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
+
+    // =====================================
+// LECTOR DE CÓDIGOS QR
+// =====================================
+
+    private final ActivityResultLauncher<ScanOptions> lectorQR =
+            registerForActivityResult(
+                    new ScanContract(),
+                    resultado -> {
+
+                        String contenido = resultado.getContents();
+
+                        // SI SE CANCELÓ EL ESCANEO
+                        if (contenido == null) {
+                            return;
+                        }
+
+                        procesarCodigoQR(contenido);
+                    }
+            );
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -129,6 +171,9 @@ public class ProductosActivity extends AppCompatActivity {
         contenedorProductos =
                 findViewById(R.id.contenedorProductos);
 
+        btnBuscarProductoQR =
+                findViewById(R.id.btnBuscarProductoQR);
+
         // REGRESAR A HOME
         btnVolverProductos.setOnClickListener(v -> finish());
 
@@ -136,6 +181,13 @@ public class ProductosActivity extends AppCompatActivity {
         btnAgregarProducto.setOnClickListener(v -> {
             mostrarDialogoProducto(null);
         });
+
+
+        // BUSCAR PRODUCTO MEDIANTE QR
+
+        btnBuscarProductoQR.setOnClickListener(v ->
+                abrirEscanerQR()
+        );
 
         // CONSULTAR PRODUCTOS
         cargarProductos();
@@ -293,6 +345,12 @@ public class ProductosActivity extends AppCompatActivity {
 
     private void mostrarProductos(ArrayList<Producto> lista) {
 
+
+        // ACTUALIZAR LISTA DE PRODUCTOS DISPONIBLES
+
+        productosActuales.clear();
+        productosActuales.addAll(lista);
+
         contenedorProductos.removeAllViews();
 
         tvCantidadProductos.setText(
@@ -447,6 +505,48 @@ public class ProductosActivity extends AppCompatActivity {
 
             tarjeta.addView(indicacion, margenIndicacion);
 
+
+            //
+            // =====================================
+            // BOTÓN PARA VISUALIZAR CÓDIGO QR
+            // =====================================
+
+            Button btnVerQR = new Button(this);
+
+            btnVerQR.setText("Ver código QR");
+            btnVerQR.setTextSize(13);
+            btnVerQR.setAllCaps(false);
+            btnVerQR.setTextColor(Color.WHITE);
+
+            btnVerQR.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(
+                            Color.parseColor("#1769AA")
+                    )
+            );
+
+            LinearLayout.LayoutParams parametrosQR =
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(45)
+                    );
+
+            parametrosQR.topMargin = dp(10);
+
+            btnVerQR.setLayoutParams(parametrosQR);
+
+            // GENERAR QR DEL PRODUCTO
+
+            btnVerQR.setOnClickListener(v ->
+                    mostrarCodigoQR(
+                            producto.getId(),
+                            producto.getNombre()
+                    )
+            );
+
+            tarjeta.addView(btnVerQR);
+
+            //
+
             // ABRIR FORMULARIO DE EDICIÓN
             tarjeta.setOnClickListener(v -> {
                 mostrarDialogoProducto(producto);
@@ -456,6 +556,309 @@ public class ProductosActivity extends AppCompatActivity {
         }
 
     }
+
+    // =====================================
+// ABRIR ESCÁNER QR
+// =====================================
+
+    private void abrirEscanerQR() {
+
+        ScanOptions opciones = new ScanOptions();
+
+        // SOLO ACEPTAR CÓDIGOS QR
+
+        opciones.setDesiredBarcodeFormats(
+                ScanOptions.QR_CODE
+        );
+
+        opciones.setPrompt(
+                "Escanea el código QR del producto"
+        );
+
+        opciones.setCameraId(0);
+
+        opciones.setBeepEnabled(true);
+
+        opciones.setBarcodeImageEnabled(false);
+
+        opciones.setOrientationLocked(false);
+
+        lectorQR.launch(opciones);
+    }
+
+
+
+    // =====================================
+// GENERAR Y MOSTRAR CÓDIGO QR
+// =====================================
+
+    private void mostrarCodigoQR(
+            int idProducto,
+            String nombreProducto
+    ) {
+
+        try {
+
+            // CONTENIDO DEL CÓDIGO QR
+
+            String contenido =
+                    "COTIZAPRO|PRODUCTO|" + idProducto;
+
+            // GENERAR IMAGEN
+
+            BarcodeEncoder generador = new BarcodeEncoder();
+
+            Bitmap codigoQR = generador.encodeBitmap(
+                    contenido,
+                    BarcodeFormat.QR_CODE,
+                    750,
+                    750
+            );
+
+            // CONTENEDOR DEL DIÁLOGO
+
+            LinearLayout contenidoDialogo =
+                    new LinearLayout(this);
+
+            contenidoDialogo.setOrientation(
+                    LinearLayout.VERTICAL
+            );
+
+            contenidoDialogo.setGravity(
+                    Gravity.CENTER_HORIZONTAL
+            );
+
+            contenidoDialogo.setPadding(
+                    dp(20),
+                    dp(10),
+                    dp(20),
+                    dp(10)
+            );
+
+            // IMAGEN QR
+
+            ImageView imagenQR = new ImageView(this);
+
+            imagenQR.setImageBitmap(codigoQR);
+
+            imagenQR.setScaleType(
+                    ImageView.ScaleType.FIT_CENTER
+            );
+
+            imagenQR.setContentDescription(
+                    "Código QR de " + nombreProducto
+            );
+
+            LinearLayout.LayoutParams parametrosImagen =
+                    new LinearLayout.LayoutParams(
+                            dp(240),
+                            dp(240)
+                    );
+
+            imagenQR.setLayoutParams(parametrosImagen);
+
+            contenidoDialogo.addView(imagenQR);
+
+            // NOMBRE DEL PRODUCTO
+
+            TextView nombre = crearTexto(
+                    nombreProducto,
+                    17,
+                    getResources().getColor(
+                            R.color.text_primary,
+                            getTheme()
+                    ),
+                    true
+            );
+
+            nombre.setGravity(Gravity.CENTER);
+
+            contenidoDialogo.addView(nombre);
+
+            // IDENTIFICADOR
+
+            TextView identificador = crearTexto(
+                    "Identificador: " + idProducto,
+                    13,
+                    Color.GRAY,
+                    false
+            );
+
+            identificador.setGravity(Gravity.CENTER);
+
+            contenidoDialogo.addView(identificador);
+
+            // MOSTRAR DIÁLOGO
+
+            new AlertDialog.Builder(this)
+                    .setTitle("Código QR del producto")
+                    .setView(contenidoDialogo)
+                    .setPositiveButton("Cerrar", null)
+                    .show();
+
+        } catch (Exception e) {
+
+            android.util.Log.e(
+                    "CotizaProQR",
+                    "Error al generar código QR",
+                    e
+            );
+
+            Toast.makeText(
+                    this,
+                    "No fue posible generar el código QR.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+
+
+    // =====================================
+// PROCESAR CÓDIGO QR ESCANEADO
+// =====================================
+
+    private void procesarCodigoQR(String contenido) {
+
+        // SEPARAR INFORMACIÓN
+
+        String[] partes = contenido.trim().split("\\|");
+
+        // COMPROBAR FORMATO
+
+        if (partes.length != 3 ||
+                !partes[0].equalsIgnoreCase("COTIZAPRO") ||
+                !partes[1].equalsIgnoreCase("PRODUCTO")) {
+
+            Toast.makeText(
+                    this,
+                    "El código QR no pertenece a un producto de CotizaPro.",
+                    Toast.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        // RECUPERAR ID
+
+        int idProducto;
+
+        try {
+
+            idProducto = Integer.parseInt(partes[2]);
+
+        } catch (NumberFormatException e) {
+
+            Toast.makeText(
+                    this,
+                    "El identificador del producto no es válido.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+        // BUSCAR PRODUCTO EN EL CATÁLOGO
+
+        Producto encontrado = null;
+
+        for (Producto producto : productosActuales) {
+
+            if (producto.getId() == idProducto) {
+
+                encontrado = producto;
+
+                break;
+            }
+        }
+
+        // COMPROBAR RESULTADO
+
+        if (encontrado == null) {
+
+            Toast.makeText(
+                    this,
+                    "No se encontró el producto. Actualiza el catálogo e inténtalo nuevamente.",
+                    Toast.LENGTH_LONG
+            ).show();
+
+            cargarProductos();
+
+            return;
+        }
+
+        // MOSTRAR INFORMACIÓN
+
+        mostrarProductoEncontrado(encontrado);
+    }
+
+
+
+
+    // =====================================
+// MOSTRAR PRODUCTO ENCONTRADO
+// =====================================
+
+    private void mostrarProductoEncontrado(Producto producto) {
+
+        String descripcion = producto.getDescripcion();
+
+        if (descripcion == null || descripcion.trim().isEmpty()) {
+            descripcion = "Sin descripción";
+        }
+
+        String medidas = producto.getMedidas();
+
+        if (medidas == null || medidas.trim().isEmpty()) {
+            medidas = "Sin medidas registradas";
+        }
+
+        String informacion =
+                "Identificador: " + producto.getId() +
+                        "\n\nNombre: " + producto.getNombre() +
+                        "\n\nDescripción: " + descripcion +
+                        "\n\nPrecio base: $" + producto.getPrecio() +
+                        "\n\nMedidas: " + medidas +
+                        "\n\nUnidad de venta: " + producto.getUnidadMedida() +
+                        "\n\nPorcentaje: " + producto.getPorcentaje() + "%" +
+                        "\n\nPrecio de venta: $" + producto.getPrecioVenta();
+
+        new AlertDialog.Builder(this)
+
+                .setTitle("Producto encontrado")
+
+                .setMessage(informacion)
+
+                .setPositiveButton(
+                        "Ver código QR",
+                        (dialog, which) -> {
+
+                            mostrarCodigoQR(
+                                    producto.getId(),
+                                    producto.getNombre()
+                            );
+                        }
+                )
+
+                .setNeutralButton(
+                        "Editar",
+                        (dialog, which) -> {
+
+                            mostrarDialogoProducto(producto);
+                        }
+                )
+
+                .setNegativeButton("Cerrar", null)
+
+                .show();
+    }
+
+
+
+
+
+
+
 
     // CREAR TEXTOS DE LAS TARJETAS
     private TextView crearTexto(
@@ -930,6 +1333,18 @@ public class ProductosActivity extends AppCompatActivity {
                 JSONObject resultado =
                         new JSONObject(respuesta);
 
+
+                // RECUPERAR ID DEL PRODUCTO REGISTRADO
+
+                int idGuardado = resultado.optInt(
+                        "id",
+                        id != null ? id : -1
+                );
+
+
+
+
+
                 // SESIÓN EXPIRADA
                 if (codigo == 401) {
 
@@ -957,7 +1372,13 @@ public class ProductosActivity extends AppCompatActivity {
                     );
                 }
 
+
+
+
+
+
                 // ACTUALIZAR INTERFAZ
+
                 runOnUiThread(() -> {
 
                     btnAgregarProducto.setEnabled(true);
@@ -968,7 +1389,20 @@ public class ProductosActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT
                     ).show();
 
+                    // ACTUALIZAR CATÁLOGO
+
                     cargarProductos();
+
+                    // MOSTRAR QR AUTOMÁTICAMENTE
+                    // SOLO CUANDO SE REGISTRA UN PRODUCTO NUEVO
+
+                    if (id == null && idGuardado > 0) {
+
+                        mostrarCodigoQR(
+                                idGuardado,
+                                nombre
+                        );
+                    }
 
                 });
 

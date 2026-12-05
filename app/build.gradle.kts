@@ -46,4 +46,8 @@ dependencies {
 
 
 
+    // GENERACIÓN Y ESCANEO DE CÓDIGOS QR
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
+
 }

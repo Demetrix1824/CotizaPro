@@ -93,6 +93,19 @@
             android:textAllCaps="false"
             android:backgroundTint="#1769AA" />
 
+        <!-- BUSCAR PRODUCTO CON QR -->
+
+        <Button
+            android:id="@+id/btnBuscarProductoQR"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="10dp"
+            android:text="Escanear código QR"
+            android:textColor="#1769AA"
+            android:textSize="14sp"
+            android:textAllCaps="false"
+            android:backgroundTint="#E3EFFA" />
+
         <!-- ESTADO -->
         <TextView
             android:id="@+id/tvEstadoProductos"
