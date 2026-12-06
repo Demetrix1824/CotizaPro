@@ -91,7 +91,11 @@ try {
             SELECT
                 c.id,
                 c.cliente_id,
+
                 COALESCE(cl.nombre, 'Cliente no disponible') AS cliente,
+                COALESCE(cl.telefono, '') AS telefono,
+                COALESCE(cl.correo, '') AS correo,
+
                 c.fecha,
                 c.total,
                 c.subtotal,
@@ -99,9 +103,12 @@ try {
                 c.descuento_monto,
                 c.descripcion,
                 c.usuario_id
+
             FROM cotizaciones c
+
             LEFT JOIN clientes cl
                 ON cl.id = c.cliente_id
+
             ORDER BY c.fecha DESC, c.id DESC
         ");
 

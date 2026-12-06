@@ -69,6 +69,7 @@
 
     <!-- CONTENIDO -->
     <ScrollView
+        android:id="@+id/scrollHistorial"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -96,6 +97,66 @@
                 android:text="Consulta los registros y revisa los productos de cada cotización."
                 android:textColor="#718096"
                 android:textSize="13sp" />
+
+            <!-- BUSCAR COTIZACIÓN POR NÚMERO -->
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="12dp">
+
+                <EditText
+                    android:id="@+id/etBuscarCotizacion"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_weight="1"
+                    android:hint="Número de cotización"
+                    android:inputType="number"
+                    android:singleLine="true"
+                    android:maxLength="10"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:background="@drawable/bg_card"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btnBuscarNumero"
+                    android:layout_width="100dp"
+                    android:layout_height="50dp"
+                    android:layout_marginStart="8dp"
+                    android:text="Buscar"
+                    android:textColor="#FFFFFF"
+                    android:textAllCaps="false"
+                    android:backgroundTint="#1769AA" />
+
+            </LinearLayout>
+
+            <!-- BUSCAR MEDIANTE QR -->
+
+            <Button
+                android:id="@+id/btnBuscarCotizacionQR"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="10dp"
+                android:text="Escanear QR de cotización"
+                android:textColor="#1769AA"
+                android:textAllCaps="false"
+                android:backgroundTint="#E3EFFA" />
+
+            <!-- MOSTRAR TODOS LOS REGISTROS -->
+
+            <Button
+                android:id="@+id/btnMostrarTodasCotizaciones"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="5dp"
+                android:text="Mostrar todas las cotizaciones"
+                android:textColor="@color/text_primary"
+                android:textAllCaps="false"
+                android:backgroundTint="@color/surface" />
 
             <!-- ESTADO DE CARGA -->
             <TextView

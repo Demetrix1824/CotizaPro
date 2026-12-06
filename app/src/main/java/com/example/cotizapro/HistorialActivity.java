@@ -44,6 +44,23 @@ import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
+
+import android.graphics.Bitmap;
+import android.widget.EditText;
+import android.widget.ScrollView;
+
+
+
+import com.google.zxing.BarcodeFormat;
+import com.journeyapps.barcodescanner.BarcodeEncoder;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
+
+
+
+
+
+
 public class HistorialActivity extends AppCompatActivity {
 
     // =====================================
@@ -82,6 +99,44 @@ public class HistorialActivity extends AppCompatActivity {
 // SELECTOR DE UBICACIÓN PARA GUARDAR EL PDF
 
     private ActivityResultLauncher<Intent> selectorGuardarPDF;
+
+
+    // =====================================
+    // BÚSQUEDA DE COTIZACIONES
+    // =====================================
+
+        private EditText etBuscarCotizacion;
+
+        private Button btnBuscarNumero;
+        private Button btnBuscarCotizacionQR;
+        private Button btnMostrarTodasCotizaciones;
+
+        private ScrollView scrollHistorial;
+
+    // LISTA DE COTIZACIONES CONSULTADAS
+
+        private final ArrayList<CotizacionHistorial> cotizacionesActuales =
+                new ArrayList<>();
+
+
+    // =====================================
+    // LECTOR QR DE COTIZACIONES
+    // =====================================
+
+        private final ActivityResultLauncher<ScanOptions> lectorQR =
+                registerForActivityResult(
+                        new ScanContract(),
+                        resultado -> {
+
+                            String contenido = resultado.getContents();
+
+                            if (contenido == null) {
+                                return;
+                            }
+
+                            procesarCodigoQR(contenido);
+                        }
+                );
 
 
 
@@ -174,6 +229,30 @@ public class HistorialActivity extends AppCompatActivity {
                 R.id.contenedorHistorial
         );
 
+
+
+        // CAMPOS DE BÚSQUEDA
+
+        etBuscarCotizacion = findViewById(
+                R.id.etBuscarCotizacion
+        );
+
+        btnBuscarNumero = findViewById(
+                R.id.btnBuscarNumero
+        );
+
+        btnBuscarCotizacionQR = findViewById(
+                R.id.btnBuscarCotizacionQR
+        );
+
+        btnMostrarTodasCotizaciones = findViewById(
+                R.id.btnMostrarTodasCotizaciones
+        );
+
+        scrollHistorial = findViewById(
+                R.id.scrollHistorial
+        );
+
         // REGRESAR
 
         btnVolver.setOnClickListener(v -> finish());
@@ -183,6 +262,30 @@ public class HistorialActivity extends AppCompatActivity {
         btnActualizar.setOnClickListener(v ->
                 cargarHistorial()
         );
+
+
+
+
+        // BUSCAR POR NÚMERO
+
+        btnBuscarNumero.setOnClickListener(v ->
+                buscarPorNumero()
+        );
+
+// ABRIR ESCÁNER QR
+
+        btnBuscarCotizacionQR.setOnClickListener(v ->
+                abrirEscanerCotizacion()
+        );
+
+// MOSTRAR TODOS LOS REGISTROS
+
+        btnMostrarTodasCotizaciones.setOnClickListener(v ->
+                mostrarTodasCotizaciones()
+        );
+
+
+
 
         // CONSULTAR COTIZACIONES
 
@@ -374,32 +477,20 @@ public class HistorialActivity extends AppCompatActivity {
 
                     contenedorHistorial.removeAllViews();
 
-                    if (cotizaciones.isEmpty()) {
 
-                        tvEstado.setVisibility(View.VISIBLE);
 
-                        tvEstado.setText(
-                                "Todavía no hay cotizaciones registradas."
-                        );
 
-                    } else {
 
-                        tvEstado.setVisibility(View.VISIBLE);
+                    // ACTUALIZAR LISTA EN MEMORIA
 
-                        tvEstado.setText(
-                                "Se encontraron " +
-                                        cotizaciones.size() +
-                                        " cotizaciones."
-                        );
+                    cotizacionesActuales.clear();
+                    cotizacionesActuales.addAll(cotizaciones);
 
-                        for (CotizacionHistorial cotizacion :
-                                cotizaciones) {
+                    // MOSTRAR TODAS LAS COTIZACIONES
 
-                            contenedorHistorial.addView(
-                                    crearTarjeta(cotizacion)
-                            );
-                        }
-                    }
+                    mostrarTodasCotizaciones();
+
+
                 });
 
             } catch (SesionExpiradaException e) {
@@ -438,6 +529,236 @@ public class HistorialActivity extends AppCompatActivity {
             }
         });
     }
+
+// =====================================
+// BUSCAR COTIZACIÓN POR NÚMERO
+// =====================================
+
+    private void buscarPorNumero() {
+
+        String texto = etBuscarCotizacion.getText()
+                .toString()
+                .trim();
+
+        if (texto.isEmpty()) {
+
+            etBuscarCotizacion.setError(
+                    "Ingresa el número de cotización."
+            );
+
+            etBuscarCotizacion.requestFocus();
+
+            return;
+        }
+
+        int id;
+
+        try {
+
+            id = Integer.parseInt(texto);
+
+        } catch (NumberFormatException e) {
+
+            etBuscarCotizacion.setError(
+                    "Ingresa un número válido."
+            );
+
+            return;
+        }
+
+        buscarCotizacionPorId(id);
+    }
+
+    // =====================================
+// BUSCAR COTIZACIÓN POR ID
+// =====================================
+
+    private void buscarCotizacionPorId(int id) {
+
+        if (id <= 0) {
+
+            Toast.makeText(
+                    this,
+                    "El número de cotización no es válido.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+        CotizacionHistorial encontrada = null;
+
+        for (CotizacionHistorial cotizacion :
+                cotizacionesActuales) {
+
+            if (cotizacion.id == id) {
+
+                encontrada = cotizacion;
+
+                break;
+            }
+        }
+
+        contenedorHistorial.removeAllViews();
+
+        if (encontrada == null) {
+
+            tvEstado.setVisibility(View.VISIBLE);
+
+            tvEstado.setText(
+                    "No se encontró la cotización #" + id +
+                            " en el historial."
+            );
+
+            scrollHistorial.post(() ->
+                    scrollHistorial.smoothScrollTo(0, 0)
+            );
+
+            return;
+        }
+
+        // MOSTRAR RESULTADO
+
+        tvEstado.setVisibility(View.VISIBLE);
+
+        tvEstado.setText(
+                "Cotización #" + id + " encontrada."
+        );
+
+        contenedorHistorial.addView(
+                crearTarjeta(encontrada)
+        );
+
+        // LIMPIAR CAMPO DE BÚSQUEDA
+
+        etBuscarCotizacion.setText("");
+
+        // DESPLAZAR HACIA EL RESULTADO
+
+        scrollHistorial.post(() ->
+                scrollHistorial.smoothScrollTo(0, 0)
+        );
+    }
+
+    // =====================================
+// ABRIR ESCÁNER DE COTIZACIONES
+// =====================================
+
+    private void abrirEscanerCotizacion() {
+
+        ScanOptions opciones = new ScanOptions();
+
+        opciones.setDesiredBarcodeFormats(
+                ScanOptions.QR_CODE
+        );
+
+        opciones.setPrompt(
+                "Escanea el código QR de una cotización"
+        );
+
+        opciones.setCameraId(0);
+
+        opciones.setBeepEnabled(true);
+
+        opciones.setBarcodeImageEnabled(false);
+
+        opciones.setOrientationLocked(false);
+
+        lectorQR.launch(opciones);
+    }
+
+
+
+    // =====================================
+// PROCESAR QR DE COTIZACIÓN
+// =====================================
+
+    private void procesarCodigoQR(String contenido) {
+
+        String[] partes = contenido.trim().split("\\|");
+
+        // VALIDAR ESTRUCTURA
+
+        if (partes.length != 3 ||
+                !partes[0].equalsIgnoreCase("COTIZAPRO") ||
+                !partes[1].equalsIgnoreCase("COTIZACION")) {
+
+            Toast.makeText(
+                    this,
+                    "El código QR no corresponde a una cotización de CotizaPro.",
+                    Toast.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        // RECUPERAR IDENTIFICADOR
+
+        int id;
+
+        try {
+
+            id = Integer.parseInt(partes[2]);
+
+        } catch (NumberFormatException e) {
+
+            Toast.makeText(
+                    this,
+                    "El identificador de la cotización no es válido.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+        buscarCotizacionPorId(id);
+    }
+
+    // =====================================
+// MOSTRAR TODAS LAS COTIZACIONES
+// =====================================
+
+    private void mostrarTodasCotizaciones() {
+
+        contenedorHistorial.removeAllViews();
+
+        if (cotizacionesActuales.isEmpty()) {
+
+            tvEstado.setVisibility(View.VISIBLE);
+
+            tvEstado.setText(
+                    "Todavía no hay cotizaciones registradas."
+            );
+
+            return;
+        }
+
+        tvEstado.setVisibility(View.VISIBLE);
+
+        tvEstado.setText(
+                "Se encontraron " +
+                        cotizacionesActuales.size() +
+                        " cotizaciones."
+        );
+
+        for (CotizacionHistorial cotizacion :
+                cotizacionesActuales) {
+
+            contenedorHistorial.addView(
+                    crearTarjeta(cotizacion)
+            );
+        }
+
+        etBuscarCotizacion.setText("");
+
+        scrollHistorial.post(() ->
+                scrollHistorial.smoothScrollTo(0, 0)
+        );
+    }
+
+
+
+
 
     // =====================================
     // CREAR TARJETA DE COTIZACIÓN
@@ -1075,7 +1396,7 @@ public class HistorialActivity extends AppCompatActivity {
     private void generarContenidoPDF(
             PdfDocument documento,
             CotizacionHistorial cotizacion
-    ) {
+    ) throws Exception {
 
         EscritorPDF pdf = new EscritorPDF(
                 documento,
@@ -1253,13 +1574,27 @@ public class HistorialActivity extends AppCompatActivity {
 
         pdf.espacio(25);
 
+
+
+
         pdf.escribir(
                 "Documento generado por CotizaPro.",
                 pdf.pequeno,
                 17
         );
 
+// AGREGAR QR PARA LOCALIZAR LA COTIZACIÓN
+
+        pdf.agregarCodigoQR(
+                "COTIZAPRO|COTIZACION|" + cotizacion.id
+        );
+
+// FINALIZAR PDF
+
         pdf.finalizar();
+
+
+
     }
 
 
@@ -1526,6 +1861,109 @@ public class HistorialActivity extends AppCompatActivity {
 
             posicionY += 18;
         }
+
+
+        // =====================================
+// AGREGAR QR AL PIE DEL PDF
+// =====================================
+
+        void agregarCodigoQR(String contenido) throws Exception {
+
+            // RESERVAR ESPACIO PARA EL QR
+
+            espacio(220);
+
+            // GENERAR IMAGEN QR
+
+            BarcodeEncoder generador = new BarcodeEncoder();
+
+            Bitmap codigoQR = generador.encodeBitmap(
+                    contenido,
+                    BarcodeFormat.QR_CODE,
+                    120,
+                    120
+            );
+
+            // POSICIÓN DEL QR EN LA PARTE INFERIOR
+
+            float posicionQR =
+                    ALTO - MARGEN - 120;
+
+            // SEPARADOR SUPERIOR
+
+            canvas.drawLine(
+                    MARGEN,
+                    posicionQR - 15,
+                    ANCHO - MARGEN,
+                    posicionQR - 15,
+                    linea
+            );
+
+            // DIBUJAR QR
+
+            canvas.drawBitmap(
+                    codigoQR,
+                    MARGEN,
+                    posicionQR,
+                    null
+            );
+
+            // TEXTO EXPLICATIVO
+
+            Paint textoQR = crearPaint(
+                    "#1769AA",
+                    12,
+                    true
+            );
+
+            Paint textoSecundario = crearPaint(
+                    "#263238",
+                    10,
+                    false
+            );
+
+            float posicionTexto = MARGEN + 140;
+
+            canvas.drawText(
+                    "Escanea este código",
+                    posicionTexto,
+                    posicionQR + 30,
+                    textoQR
+            );
+
+            canvas.drawText(
+                    "para localizar tu",
+                    posicionTexto,
+                    posicionQR + 53,
+                    textoSecundario
+            );
+
+            canvas.drawText(
+                    "cotización en CotizaPro",
+                    posicionTexto,
+                    posicionQR + 72,
+                    textoSecundario
+            );
+
+            canvas.drawText(
+                    "Cotización #" + idCotizacion,
+                    posicionTexto,
+                    posicionQR + 96,
+                    textoSecundario
+            );
+
+            // LIBERAR IMAGEN
+
+            codigoQR.recycle();
+        }
+
+
+
+
+
+
+
+
 
         // FINALIZAR DOCUMENTO
 

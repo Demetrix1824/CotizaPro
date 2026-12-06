@@ -10,7 +10,10 @@ function responder($codigo, $datos) {
     exit;
 }
 
+// =====================================
 // OBTENER TOKEN DE AUTORIZACIÓN
+// =====================================
+
 $autorizacion = $_SERVER["HTTP_AUTHORIZATION"]
     ?? $_SERVER["REDIRECT_HTTP_AUTHORIZATION"]
     ?? "";
@@ -24,7 +27,10 @@ if (empty($autorizacion) && function_exists("getallheaders")) {
     }
 }
 
+// =====================================
 // VALIDAR FORMATO DEL TOKEN
+// =====================================
+
 if (!preg_match('/Bearer\s+([a-f0-9]{64})/i', $autorizacion, $coincidencias)) {
     responder(401, [
         "ok" => false,
@@ -36,7 +42,10 @@ $tokenHash = hash("sha256", $coincidencias[1]);
 
 try {
 
+    // =====================================
     // COMPROBAR QUE LA SESIÓN ESTÉ ACTIVA
+    // =====================================
+
     $consultaSesion = $pdo->prepare("
         SELECT usuario_id
         FROM sesiones
@@ -60,6 +69,21 @@ try {
     $metodo = $_SERVER["REQUEST_METHOD"];
 
     // =====================================
+    // UNIDADES DE MEDIDA PERMITIDAS
+    // =====================================
+
+    $unidadesPermitidas = [
+        "pza",
+        "cm",
+        "m",
+        "m²",
+        "ml",
+        "m³",
+        "kg",
+        "L"
+    ];
+
+    // =====================================
     // CONSULTAR PRODUCTOS
     // =====================================
 
@@ -72,6 +96,7 @@ try {
                 descripcion,
                 precio,
                 medidas,
+                unidad_medida,
                 porcentaje,
                 precio_venta
             FROM productos
@@ -109,13 +134,58 @@ try {
         $medidas = trim($datos["medidas"] ?? "");
         $porcentaje = trim((string)($datos["porcentaje"] ?? ""));
 
+        // =====================================
+        // VALIDAR IDENTIFICADOR EN ACTUALIZACIÓN
+        // =====================================
 
+        $id = null;
 
+        if ($metodo === "PUT") {
 
+            $id = filter_var(
+                $datos["id"] ?? null,
+                FILTER_VALIDATE_INT
+            );
 
-        //$precioVenta = trim((string)($datos["precio_venta"] ?? ""));
+            if (!$id || $id <= 0) {
+                responder(422, [
+                    "ok" => false,
+                    "mensaje" => "El identificador del producto no es válido."
+                ]);
+            }
+        }
 
+        // =====================================
+        // OBTENER Y VALIDAR UNIDAD DE MEDIDA
+        // =====================================
+
+        $unidadMedida = null;
+
+        if (array_key_exists("unidad_medida", $datos)) {
+            $unidadMedida = trim((string)$datos["unidad_medida"]);
+        }
+
+        // Si es un producto nuevo y no se envía
+        // la unidad, se utilizará pieza por defecto.
+
+        if ($metodo === "POST" && $unidadMedida === null) {
+            $unidadMedida = "pza";
+        }
+
+        if (
+            $unidadMedida !== null &&
+            !in_array($unidadMedida, $unidadesPermitidas, true)
+        ) {
+            responder(422, [
+                "ok" => false,
+                "mensaje" => "La unidad de medida seleccionada no es válida."
+            ]);
+        }
+
+        // =====================================
         // VALIDAR NOMBRE
+        // =====================================
+
         if ($nombre === "") {
             responder(422, [
                 "ok" => false,
@@ -123,7 +193,10 @@ try {
             ]);
         }
 
+        // =====================================
         // VALIDAR PRECIO
+        // =====================================
+
         if (!is_numeric($precio) || (float)$precio < 0) {
             responder(422, [
                 "ok" => false,
@@ -131,7 +204,10 @@ try {
             ]);
         }
 
+        // =====================================
         // VALIDAR PORCENTAJE
+        // =====================================
+
         if (!is_numeric($porcentaje) || (float)$porcentaje < 0) {
             responder(422, [
                 "ok" => false,
@@ -139,22 +215,16 @@ try {
             ]);
         }
 
-        // VALIDAR PRECIO DE VENTA
-        /* 
-        if (!is_numeric($precioVenta) || (float)$precioVenta < 0) {
-            responder(422, [
-                "ok" => false,
-                "mensaje" => "El precio de venta debe ser un número válido."
-            ]);
-        }*/
+        // =====================================
+        // CALCULAR AUTOMÁTICAMENTE EL PRECIO DE VENTA
+        // =====================================
 
-            // CALCULAR AUTOMÁTICAMENTE EL PRECIO DE VENTA
-            $precioVenta = number_format(
-                (float)$precio * (1 + ((float)$porcentaje / 100)),
-                2,
-                '.',
-                ''
-            );
+        $precioVenta = number_format(
+            (float)$precio * (1 + ((float)$porcentaje / 100)),
+            2,
+            '.',
+            ''
+        );
 
         // =====================================
         // REGISTRAR PRODUCTO
@@ -168,6 +238,7 @@ try {
                     descripcion,
                     precio,
                     medidas,
+                    unidad_medida,
                     porcentaje,
                     precio_venta
                 )
@@ -176,6 +247,7 @@ try {
                     :descripcion,
                     :precio,
                     :medidas,
+                    :unidad_medida,
                     :porcentaje,
                     :precio_venta
                 )
@@ -186,6 +258,7 @@ try {
                 ":descripcion" => $descripcion,
                 ":precio" => $precio,
                 ":medidas" => $medidas,
+                ":unidad_medida" => $unidadMedida,
                 ":porcentaje" => $porcentaje,
                 ":precio_venta" => $precioVenta
             ]);
@@ -203,18 +276,6 @@ try {
 
         if ($metodo === "PUT") {
 
-            $id = filter_var(
-                $datos["id"] ?? null,
-                FILTER_VALIDATE_INT
-            );
-
-            if (!$id || $id <= 0) {
-                responder(422, [
-                    "ok" => false,
-                    "mensaje" => "El identificador del producto no es válido."
-                ]);
-            }
-
             $consulta = $pdo->prepare("
                 UPDATE productos
                 SET
@@ -222,6 +283,7 @@ try {
                     descripcion = :descripcion,
                     precio = :precio,
                     medidas = :medidas,
+                    unidad_medida = COALESCE(:unidad_medida, unidad_medida),
                     porcentaje = :porcentaje,
                     precio_venta = :precio_venta
                 WHERE id = :id
@@ -232,12 +294,14 @@ try {
                 ":descripcion" => $descripcion,
                 ":precio" => $precio,
                 ":medidas" => $medidas,
+                ":unidad_medida" => $unidadMedida,
                 ":porcentaje" => $porcentaje,
                 ":precio_venta" => $precioVenta,
                 ":id" => $id
             ]);
 
             // COMPROBAR QUE EL PRODUCTO EXISTA
+
             if ($consulta->rowCount() === 0) {
 
                 $comprobar = $pdo->prepare("
@@ -247,7 +311,9 @@ try {
                     LIMIT 1
                 ");
 
-                $comprobar->execute([":id" => $id]);
+                $comprobar->execute([
+                    ":id" => $id
+                ]);
 
                 if (!$comprobar->fetch()) {
                     responder(404, [
@@ -263,6 +329,10 @@ try {
             ]);
         }
     }
+
+    // =====================================
+    // MÉTODO NO PERMITIDO
+    // =====================================
 
     responder(405, [
         "ok" => false,
