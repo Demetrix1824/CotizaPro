@@ -214,7 +214,12 @@ public class HomeActivity extends AppCompatActivity {
 
 
 
-        configurarBoton(navConfiguracion, "Configuración");
+        // ABRIR CONFIGURACIÓN
+
+        navConfiguracion.setOnClickListener(v ->
+                abrirConfiguracion()
+        );
+
         configurarBoton(navAyuda, "Ayuda");
 
 // ABRIR APARTADO DE CLIENTES DESDE EL MENU
@@ -495,6 +500,30 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(
                 HomeActivity.this,
                 UsuariosActivity.class
+        );
+
+        startActivity(intent);
+    }
+
+
+
+    // =====================================
+// ABRIR CONFIGURACIÓN
+// =====================================
+
+    private void abrirConfiguracion() {
+
+        // CERRAR MENÚ LATERAL
+
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START);
+        }
+
+        // ABRIR ACTIVIDAD
+
+        Intent intent = new Intent(
+                HomeActivity.this,
+                ConfiguracionActivity.class
         );
 
         startActivity(intent);
