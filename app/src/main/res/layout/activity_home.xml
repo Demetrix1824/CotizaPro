@@ -387,6 +387,14 @@
             android:textSize="11sp"
             android:textStyle="bold" />
 
+        <!-- ADMINISTRACIÓN DE USUARIOS -->
+
+        <TextView
+            android:id="@+id/navUsuarios"
+            style="@style/MenuItem"
+            android:textColor="#A7BACE"
+            android:text="♙    Administrar usuarios" />
+
         <TextView
             android:id="@+id/navConfiguracion"
             style="@style/MenuItem"

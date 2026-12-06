@@ -9,15 +9,13 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
+        android:hardwareAccelerated="true"
         android:icon="@mipmap/logo_app"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/logo_app_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.CotizaPro"
-        android:usesCleartextTraffic="true"
-
-        android:hardwareAccelerated="true"
-        >
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -46,6 +44,10 @@
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".HistorialActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".UsuariosActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
     </application>

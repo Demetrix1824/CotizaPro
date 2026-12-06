@@ -33,6 +33,8 @@ public class HomeActivity extends AppCompatActivity {
     TextView navClientes;
     TextView navProductos;
     TextView navHistorial;
+
+    TextView navUsuarios;
     TextView navConfiguracion;
     TextView navAyuda;
     TextView navCerrarSesion;
@@ -100,8 +102,13 @@ public class HomeActivity extends AppCompatActivity {
         navNuevaCotizacion = findViewById(R.id.navNuevaCotizacion);
         navClientes = findViewById(R.id.navClientes);
         navProductos = findViewById(R.id.navProductos);
+
         navHistorial = findViewById(R.id.navHistorial);
+
+        navUsuarios = findViewById(R.id.navUsuarios);
+
         navConfiguracion = findViewById(R.id.navConfiguracion);
+
         navAyuda = findViewById(R.id.navAyuda);
         navCerrarSesion = findViewById(R.id.navCerrarSesion);
 
@@ -116,6 +123,18 @@ public class HomeActivity extends AppCompatActivity {
         nombre = getIntent().getStringExtra("nombre");
         usuario = getIntent().getStringExtra("usuario");
         tipoUsuario = getIntent().getStringExtra("tipoUsuario");
+
+        // MOSTRAR ADMINISTRACIÓN DE USUARIOS
+        // SOLAMENTE PARA ADMINISTRADORES
+
+        boolean esAdministrador =
+                "admin".equalsIgnoreCase(
+                        tipoUsuario == null ? "" : tipoUsuario.trim()
+                );
+
+        navUsuarios.setVisibility(
+                esAdministrador ? View.VISIBLE : View.GONE
+        );
 
         // MOSTRAR NOMBRE DEL USUARIO
         if (nombre != null && !nombre.isEmpty()) {
@@ -170,6 +189,30 @@ public class HomeActivity extends AppCompatActivity {
         navHistorial.setOnClickListener(v ->
                 abrirHistorial()
         );
+
+        // ADMINISTRACIÓN DE USUARIOS
+
+        navUsuarios.setOnClickListener(v -> {
+
+            if (!"admin".equalsIgnoreCase(
+                    tipoUsuario == null ? "" : tipoUsuario.trim()
+            )) {
+
+                Toast.makeText(
+                        HomeActivity.this,
+                        "No tienes permiso para acceder.",
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                return;
+            }
+
+            abrirUsuarios();
+        });
+
+
+
+
 
         configurarBoton(navConfiguracion, "Configuración");
         configurarBoton(navAyuda, "Ayuda");
@@ -433,6 +476,25 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(
                 HomeActivity.this,
                 NuevaCotizacionActivity.class
+        );
+
+        startActivity(intent);
+    }
+
+
+    // =====================================
+// ABRIR ADMINISTRACIÓN DE USUARIOS
+// =====================================
+
+    private void abrirUsuarios() {
+
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START);
+        }
+
+        Intent intent = new Intent(
+                HomeActivity.this,
+                UsuariosActivity.class
         );
 
         startActivity(intent);
