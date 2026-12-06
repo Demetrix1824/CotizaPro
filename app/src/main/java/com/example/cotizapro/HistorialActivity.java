@@ -30,6 +30,20 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.pdf.PdfDocument;
+import android.net.Uri;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
 public class HistorialActivity extends AppCompatActivity {
 
     // =====================================
@@ -59,6 +73,19 @@ public class HistorialActivity extends AppCompatActivity {
 
     private boolean consultando = false;
 
+
+
+    // COTIZACIÓN SELECCIONADA PARA GENERAR PDF
+
+    private CotizacionHistorial cotizacionPendientePDF;
+
+// SELECTOR DE UBICACIÓN PARA GUARDAR EL PDF
+
+    private ActivityResultLauncher<Intent> selectorGuardarPDF;
+
+
+
+
     // =====================================
     // INICIO DE LA ACTIVIDAD
     // =====================================
@@ -68,6 +95,35 @@ public class HistorialActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_historial);
+
+
+        // =====================================
+        // REGISTRAR SELECTOR PARA GUARDAR PDF
+        // =====================================
+
+                selectorGuardarPDF = registerForActivityResult(
+                        new ActivityResultContracts.StartActivityForResult(),
+                        resultado -> {
+
+                            if (resultado.getResultCode() != RESULT_OK ||
+                                    resultado.getData() == null) {
+                                return;
+                            }
+
+                            Uri destino = resultado.getData().getData();
+
+                            if (destino == null || cotizacionPendientePDF == null) {
+                                return;
+                            }
+
+                            guardarCotizacionPDF(
+                                    destino,
+                                    cotizacionPendientePDF
+                            );
+                        }
+                );
+
+
 
         // AJUSTAR CONTENIDO A LAS BARRAS DEL SISTEMA
 
@@ -188,15 +244,33 @@ public class HistorialActivity extends AppCompatActivity {
 
                     int id = objeto.optInt("id");
 
+
                     String cliente = objeto.optString(
                             "cliente",
                             "Cliente no disponible"
                     );
 
+
+                    String telefono = objeto.optString(
+                            "telefono",
+                            ""
+                    );
+
+                    String correo = objeto.optString(
+                            "correo",
+                            ""
+                    );
+
+
+
+
                     String fecha = objeto.optString(
                             "fecha",
                             "Fecha no disponible"
                     );
+
+
+
 
                     String descripcion = objeto.optString(
                             "descripcion",
@@ -277,6 +351,8 @@ public class HistorialActivity extends AppCompatActivity {
                             new CotizacionHistorial(
                                     id,
                                     cliente,
+                                    telefono,
+                                    correo,
                                     fecha,
                                     descripcion,
                                     subtotal,
@@ -612,6 +688,42 @@ public class HistorialActivity extends AppCompatActivity {
             }
         });
 
+
+// =====================================
+// BOTÓN DESCARGAR PDF
+// =====================================
+
+        Button btnPDF = new Button(this);
+
+        btnPDF.setText("Descargar PDF");
+        btnPDF.setTextColor(Color.WHITE);
+        btnPDF.setTextSize(13);
+        btnPDF.setAllCaps(false);
+
+        btnPDF.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        Color.parseColor("#1769AA")
+                )
+        );
+
+        LinearLayout.LayoutParams parametrosPDF =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(48)
+                );
+
+        parametrosPDF.topMargin = dp(12);
+
+        btnPDF.setLayoutParams(parametrosPDF);
+
+        btnPDF.setOnClickListener(v ->
+                solicitarDescargaPDF(cotizacion)
+        );
+
+        tarjeta.addView(btnPDF);
+
+
+
         // =====================================
         // BOTÓN ELIMINAR COTIZACIÓN
         // =====================================
@@ -852,6 +964,610 @@ public class HistorialActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+
+    // =====================================
+// SOLICITAR UBICACIÓN PARA GUARDAR PDF
+// =====================================
+
+    private void solicitarDescargaPDF(
+            CotizacionHistorial cotizacion
+    ) {
+
+        cotizacionPendientePDF = cotizacion;
+
+        Intent intent = new Intent(
+                Intent.ACTION_CREATE_DOCUMENT
+        );
+
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+
+        intent.setType("application/pdf");
+
+        intent.putExtra(
+                Intent.EXTRA_TITLE,
+                "Cotizacion_" + cotizacion.id + ".pdf"
+        );
+
+        selectorGuardarPDF.launch(intent);
+    }
+
+
+    // =====================================
+// GUARDAR COTIZACIÓN COMO PDF
+// =====================================
+
+    private void guardarCotizacionPDF(
+            Uri destino,
+            CotizacionHistorial cotizacion
+    ) {
+
+        executor.execute(() -> {
+
+            PdfDocument documento = new PdfDocument();
+
+            try {
+
+                // CONSTRUIR DOCUMENTO
+
+                generarContenidoPDF(
+                        documento,
+                        cotizacion
+                );
+
+                // GUARDAR EN LA UBICACIÓN ELEGIDA
+
+                try (OutputStream salida =
+                             getContentResolver().openOutputStream(destino)) {
+
+                    if (salida == null) {
+                        throw new Exception(
+                                "No se pudo abrir el archivo de destino."
+                        );
+                    }
+
+                    documento.writeTo(salida);
+                }
+
+                // CONFIRMAR RESULTADO
+
+                runOnUiThread(() -> {
+
+                    Toast.makeText(
+                            HistorialActivity.this,
+                            "Cotización #" + cotizacion.id +
+                                    " guardada correctamente en PDF.",
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+
+            } catch (Exception e) {
+
+                android.util.Log.e(
+                        "CotizaProPDF",
+                        "Error al generar PDF",
+                        e
+                );
+
+                runOnUiThread(() -> {
+
+                    Toast.makeText(
+                            HistorialActivity.this,
+                            "No fue posible generar el PDF: " +
+                                    e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+
+            } finally {
+
+                documento.close();
+            }
+        });
+    }
+
+
+    // =====================================
+// CONSTRUIR CONTENIDO DEL PDF
+// =====================================
+
+    private void generarContenidoPDF(
+            PdfDocument documento,
+            CotizacionHistorial cotizacion
+    ) {
+
+        EscritorPDF pdf = new EscritorPDF(
+                documento,
+                cotizacion.id
+        );
+
+        // ENCABEZADO
+
+        pdf.escribir(
+                "COTIZAPRO",
+                pdf.titulo,
+                30
+        );
+
+        pdf.escribir(
+                "COTIZACIÓN #" + cotizacion.id,
+                pdf.subtitulo,
+                25
+        );
+
+        pdf.escribir(
+                "Fecha y hora: " +
+                        formatearFechaHoraPDF(cotizacion.fecha),
+                pdf.normal,
+                19
+        );
+
+        pdf.separador();
+
+        // DATOS DEL CLIENTE
+
+        pdf.escribir(
+                "DATOS DEL CLIENTE",
+                pdf.seccion,
+                23
+        );
+
+        pdf.escribir(
+                "Nombre: " + cotizacion.cliente,
+                pdf.normal,
+                20
+        );
+
+        String telefono =
+                cotizacion.telefono == null ||
+                        cotizacion.telefono.trim().isEmpty()
+                        ? "No registrado"
+                        : cotizacion.telefono;
+
+        String correo =
+                cotizacion.correo == null ||
+                        cotizacion.correo.trim().isEmpty()
+                        ? "No registrado"
+                        : cotizacion.correo;
+
+        pdf.escribir(
+                "Teléfono: " + telefono,
+                pdf.normal,
+                20
+        );
+
+        pdf.escribir(
+                "Correo electrónico: " + correo,
+                pdf.normal,
+                20
+        );
+
+        // DESCRIPCIÓN GENERAL
+
+        if (cotizacion.descripcion != null &&
+                !cotizacion.descripcion.trim().isEmpty()) {
+
+            pdf.escribir(
+                    "Descripción: " + cotizacion.descripcion,
+                    pdf.normal,
+                    20
+            );
+        }
+
+        pdf.separador();
+
+        // PRODUCTOS
+
+        pdf.escribir(
+                "PRODUCTOS Y CONCEPTOS",
+                pdf.seccion,
+                24
+        );
+
+        if (cotizacion.detalles.isEmpty()) {
+
+            pdf.escribir(
+                    "No hay productos asociados a esta cotización.",
+                    pdf.normal,
+                    20
+            );
+
+        } else {
+
+            for (int i = 0;
+                 i < cotizacion.detalles.size();
+                 i++) {
+
+                DetalleHistorial detalle =
+                        cotizacion.detalles.get(i);
+
+                pdf.escribir(
+                        (i + 1) + ". " + detalle.nombre,
+                        pdf.negrita,
+                        21
+                );
+
+                pdf.escribir(
+                        "Cantidad: " +
+                                formatoCantidad(detalle.cantidad) +
+                                " " + detalle.unidad,
+                        pdf.normal,
+                        19
+                );
+
+                pdf.escribir(
+                        "Precio unitario: " +
+                                formatoMoneda(detalle.precioUnitario),
+                        pdf.normal,
+                        19
+                );
+
+                pdf.escribir(
+                        "Importe: " +
+                                formatoMoneda(detalle.subtotal),
+                        pdf.negrita,
+                        21
+                );
+
+                pdf.espacio(9);
+            }
+        }
+
+        pdf.separador();
+
+        // RESUMEN ECONÓMICO
+
+        pdf.escribir(
+                "RESUMEN DE COTIZACIÓN",
+                pdf.seccion,
+                24
+        );
+
+        pdf.escribir(
+                "Subtotal: " +
+                        formatoMoneda(cotizacion.subtotal),
+                pdf.normal,
+                22
+        );
+
+        pdf.escribir(
+                "Descuento (" +
+                        formatoPorcentaje(
+                                cotizacion.descuentoPorcentaje
+                        ) +
+                        "): -" +
+                        formatoMoneda(cotizacion.descuentoMonto),
+                pdf.normal,
+                22
+        );
+
+        pdf.separador();
+
+        pdf.escribir(
+                "TOTAL: " +
+                        formatoMoneda(cotizacion.total),
+                pdf.total,
+                27
+        );
+
+        pdf.espacio(25);
+
+        pdf.escribir(
+                "Documento generado por CotizaPro.",
+                pdf.pequeno,
+                17
+        );
+
+        pdf.finalizar();
+    }
+
+
+    // =====================================
+// FORMATEAR FECHA Y HORA PARA EL PDF
+// =====================================
+
+    private String formatearFechaHoraPDF(String fecha) {
+
+        if (fecha == null || fecha.trim().isEmpty()) {
+            return "No disponible";
+        }
+
+        String valor = fecha.trim().replace("T", " ");
+
+        String[] formatos = {
+                "yyyy-MM-dd HH:mm:ss",
+                "yyyy-MM-dd HH:mm",
+                "yyyy-MM-dd"
+        };
+
+        for (String patron : formatos) {
+
+            try {
+
+                SimpleDateFormat entrada =
+                        new SimpleDateFormat(
+                                patron,
+                                Locale.US
+                        );
+
+                entrada.setLenient(false);
+
+                Date fechaConvertida = entrada.parse(valor);
+
+                if (fechaConvertida != null) {
+
+                    SimpleDateFormat salida =
+                            new SimpleDateFormat(
+                                    "dd/MM/yyyy HH:mm",
+                                    new Locale("es", "MX")
+                            );
+
+                    String resultado = salida.format(fechaConvertida);
+
+                    if (patron.equals("yyyy-MM-dd")) {
+                        resultado += " (hora no registrada)";
+                    }
+
+                    return resultado;
+                }
+
+            } catch (Exception ignored) {
+            }
+        }
+
+        return fecha;
+    }
+
+
+
+    // =====================================
+// ESCRITOR DE DOCUMENTOS PDF
+// =====================================
+
+    private static class EscritorPDF {
+
+        private static final int ANCHO = 595;
+        private static final int ALTO = 842;
+
+        private static final float MARGEN = 42;
+
+        private final PdfDocument documento;
+
+        private final int idCotizacion;
+
+        private PdfDocument.Page pagina;
+        private Canvas canvas;
+
+        private float posicionY;
+
+        private int numeroPagina = 0;
+
+        final Paint titulo = crearPaint(
+                "#1769AA",
+                25,
+                true
+        );
+
+        final Paint subtitulo = crearPaint(
+                "#263238",
+                18,
+                true
+        );
+
+        final Paint seccion = crearPaint(
+                "#1769AA",
+                14,
+                true
+        );
+
+        final Paint negrita = crearPaint(
+                "#263238",
+                12,
+                true
+        );
+
+        final Paint normal = crearPaint(
+                "#263238",
+                11,
+                false
+        );
+
+        final Paint pequeno = crearPaint(
+                "#718096",
+                9,
+                false
+        );
+
+        final Paint total = crearPaint(
+                "#1769AA",
+                18,
+                true
+        );
+
+        private final Paint linea = new Paint(
+                Paint.ANTI_ALIAS_FLAG
+        );
+
+        EscritorPDF(
+                PdfDocument documento,
+                int idCotizacion
+        ) {
+
+            this.documento = documento;
+            this.idCotizacion = idCotizacion;
+
+            linea.setColor(
+                    Color.parseColor("#D5DCE5")
+            );
+
+            linea.setStrokeWidth(1);
+
+            nuevaPagina();
+        }
+
+        // CREAR PÁGINA
+
+        private void nuevaPagina() {
+
+            if (pagina != null) {
+                documento.finishPage(pagina);
+            }
+
+            numeroPagina++;
+
+            PdfDocument.PageInfo informacion =
+                    new PdfDocument.PageInfo.Builder(
+                            ANCHO,
+                            ALTO,
+                            numeroPagina
+                    ).create();
+
+            pagina = documento.startPage(informacion);
+
+            canvas = pagina.getCanvas();
+
+            canvas.drawColor(Color.WHITE);
+
+            posicionY = 55;
+
+            // ENCABEZADO DE LAS PÁGINAS SIGUIENTES
+
+            if (numeroPagina > 1) {
+
+                canvas.drawText(
+                        "Cotización #" + idCotizacion +
+                                " (continuación)",
+                        MARGEN,
+                        posicionY,
+                        subtitulo
+                );
+
+                posicionY += 30;
+            }
+        }
+
+        // VERIFICAR ESPACIO DISPONIBLE
+
+        void espacio(float altura) {
+
+            if (posicionY + altura > ALTO - 55) {
+                nuevaPagina();
+            }
+        }
+
+        // ESCRIBIR TEXTO CON SALTOS AUTOMÁTICOS
+
+        void escribir(
+                String contenido,
+                Paint pintura,
+                float alturaLinea
+        ) {
+
+            if (contenido == null || contenido.trim().isEmpty()) {
+                return;
+            }
+
+            String restante = contenido
+                    .replace("\n", " ")
+                    .trim();
+
+            float anchoDisponible = ANCHO - (MARGEN * 2);
+
+            while (!restante.isEmpty()) {
+
+                int cantidad = pintura.breakText(
+                        restante,
+                        true,
+                        anchoDisponible,
+                        null
+                );
+
+                if (cantidad <= 0) {
+                    cantidad = 1;
+                }
+
+                String renglon = restante
+                        .substring(0, cantidad)
+                        .trim();
+
+                espacio(alturaLinea);
+
+                canvas.drawText(
+                        renglon,
+                        MARGEN,
+                        posicionY,
+                        pintura
+                );
+
+                posicionY += alturaLinea;
+
+                restante = restante
+                        .substring(cantidad)
+                        .trim();
+            }
+        }
+
+        // SEPARADOR
+
+        void separador() {
+
+            espacio(22);
+
+            posicionY += 5;
+
+            canvas.drawLine(
+                    MARGEN,
+                    posicionY,
+                    ANCHO - MARGEN,
+                    posicionY,
+                    linea
+            );
+
+            posicionY += 18;
+        }
+
+        // FINALIZAR DOCUMENTO
+
+        void finalizar() {
+
+            if (pagina != null) {
+
+                documento.finishPage(pagina);
+
+                pagina = null;
+            }
+        }
+
+        // CREAR ESTILO DE TEXTO
+
+        private static Paint crearPaint(
+                String color,
+                float tamanio,
+                boolean negrita
+        ) {
+
+            Paint pintura = new Paint(
+                    Paint.ANTI_ALIAS_FLAG
+            );
+
+            pintura.setColor(
+                    Color.parseColor(color)
+            );
+
+            pintura.setTextSize(tamanio);
+
+            pintura.setTypeface(
+                    Typeface.create(
+                            Typeface.DEFAULT,
+                            negrita
+                                    ? Typeface.BOLD
+                                    : Typeface.NORMAL
+                    )
+            );
+
+            return pintura;
+        }
     }
 
 
@@ -1145,44 +1861,50 @@ public class HistorialActivity extends AppCompatActivity {
     // CLASE PARA COTIZACIONES
     // =====================================
 
-    private static class CotizacionHistorial {
+        private static class CotizacionHistorial {
 
-        int id;
+            int id;
 
-        String cliente;
-        String fecha;
-        String descripcion;
+            String cliente;
+            String telefono;
+            String correo;
+            String fecha;
+            String descripcion;
 
-        BigDecimal subtotal;
-        BigDecimal descuentoPorcentaje;
-        BigDecimal descuentoMonto;
-        BigDecimal total;
+            BigDecimal subtotal;
+            BigDecimal descuentoPorcentaje;
+            BigDecimal descuentoMonto;
+            BigDecimal total;
 
-        ArrayList<DetalleHistorial> detalles;
+            ArrayList<DetalleHistorial> detalles;
 
-        CotizacionHistorial(
-                int id,
-                String cliente,
-                String fecha,
-                String descripcion,
-                BigDecimal subtotal,
-                BigDecimal descuentoPorcentaje,
-                BigDecimal descuentoMonto,
-                BigDecimal total,
-                ArrayList<DetalleHistorial> detalles
-        ) {
+            CotizacionHistorial(
+                    int id,
+                    String cliente,
+                    String telefono,
+                    String correo,
+                    String fecha,
+                    String descripcion,
+                    BigDecimal subtotal,
+                    BigDecimal descuentoPorcentaje,
+                    BigDecimal descuentoMonto,
+                    BigDecimal total,
+                    ArrayList<DetalleHistorial> detalles
+            ) {
 
-            this.id = id;
-            this.cliente = cliente;
-            this.fecha = fecha;
-            this.descripcion = descripcion;
-            this.subtotal = subtotal;
-            this.descuentoPorcentaje = descuentoPorcentaje;
-            this.descuentoMonto = descuentoMonto;
-            this.total = total;
-            this.detalles = detalles;
+                this.id = id;
+                this.cliente = cliente;
+                this.telefono = telefono;
+                this.correo = correo;
+                this.fecha = fecha;
+                this.descripcion = descripcion;
+                this.subtotal = subtotal;
+                this.descuentoPorcentaje = descuentoPorcentaje;
+                this.descuentoMonto = descuentoMonto;
+                this.total = total;
+                this.detalles = detalles;
+            }
         }
-    }
 
     // =====================================
     // CLASE PARA DETALLES DE PRODUCTOS
